@@ -1,0 +1,71 @@
+Describe your extension(s) here before implementing them.
+
+Animated shapes, with the ability to move and rotate. Additionally, a physics engine with gravity and collisions, which permits a ball to bounce around. There should be a menu at the bottom of the canvas which the user can spawn in different shapes with, which act according to the physics engine. The goal is to replicate those 'brainrot' videos, with balls bouncing around and escaping different shapes. So, one such shape is a circle with a gap in its side. Once the ball escapes, a sound effect plays, and the shape disappears, being replaced by another on the outer ring of circles, so that the process can repeat near-endlessly.
+
+
+More changes:
+- Multiple balls can be spawned
+- The rings move inwards, trying to crush the ball, ending the scene if they do.
+- The rings and every aspect of the physics engine can be modelled with code in the user's editor
+- Every physics entity can collide with each other.
+- The balls can collide with the user-drawn graphics.
+
+Move away from the idea that there should be a separate physics menu to control the game engine with. Control of the game engine-- which shapes and how they behave (as well as the timestamps and conditions under which certain effects are realized), should purely be a function of the code the user can write.
+
+
+Add premade examples with plenty of space for the ball to bounce around, as well as moving walls and obstacles for the ball to move past. This should all be controllable from the user's code. One example is the 'ball race', involving different colored balls all trying to reach the finish line, making their way through an obstacle course with expanding walls and dangers which may eliminate them.
+
+
+
+### AI WRITTEN PAST THIS POINT ###
+Implemented features
+--------------------
+
+- The editor offers built-in examples and a Save button for named drawings. The current text and each drawing's draft are saved in browser local storage as soon as the text changes, including invalid or empty code.
+- draw(shape_slider) produces animated paths with stable random colors during playback. The Shape slider supplies a value from 0 to 100. The Speed slider changes ordinary drawing playback, with zero to pause and negative values to rewind.
+- Adding physics(shape_slider) starts a code-driven scene automatically. It supports multiple balls, moving and rotating polygons, gravity, collisions, moving and expanding walls, hazards, and races. The paths from draw become solid obstacles in that scene.
+- Rotating rings can shrink and crush a ball. An escaped ring can be replaced farther out. Its replacement leaves room for the largest ball's diameter plus 4 units between the ring surfaces and waits for space if it cannot fit yet.
+- Editor code controls timed and conditional effects. Playback of scripted chimes depends on the browser's autoplay settings.
+
+Writing a physics scene
+----------------------
+
+Define physics(shape_slider) and return a list of starting shapes, settings, and at(...) rules. A draw function is optional in a physics scene. The origin is at the center, positive x points right, and positive y points down. Distances and dimensions use world units, velocities use units per second, and acceleration uses units per second squared. Angles use degrees. Times passed to at and the callbacks are simulated milliseconds.
+
+World and shapes
+
+- world(half_size, bounce_percent, max_speed, steps_per_frame, replace_rings) sets the arena extent in each direction, wall restitution (0–100), speed limit, simulation steps per animation frame (1–8), and whether escaped rings are replaced (1 or 0).
+- gravity(x, y) sets horizontal and vertical acceleration.
+- ball(x, y, vx, vy, radius) creates a gold ball at the given position and velocity. racer(x, y, vx, vy, radius, hue) works the same way with a hue from 0 to 359. Either kind of ball can finish a race.
+- polygon(sides, x, y, vx, vy, radius, angle, spin) adds a regular polygon with 3–12 sides. Radius runs from center to vertex, and spin is in degrees per second.
+- ring(radius, gap, angle, spin, inward_speed, width) adds a centered ring. gap is the angular opening, angle is the initial direction of the opening, and width is the stroke thickness. A gap of 0 closes the ring. Set inward_speed to 0 to keep its radius fixed.
+- wall(x, y, width, height, travel_x, travel_y, grow_width, grow_height, period_ms) adds a solid rectangle. Travel and growth are oscillation amplitudes about its starting center and base size. Zero leaves that property fixed. The period is the duration of a full cycle.
+- danger(x, y, width, height, travel_x, travel_y, grow_width, grow_height, period_ms) moves and expands like a wall. A ball touching it is eliminated.
+- finish_line(x, y, width, height) sets a rectangular finish zone. The first surviving ball that touches it wins. A race also ends if every racer is eliminated.
+
+Timed actions and callbacks
+
+- at(ms, action) runs an action once. For example, at(1200, ball(0, -40, 200, 0, 12)) spawns a ball after 1.2 simulated seconds. The shape and setting functions above can also be returned as actions.
+- Define physics_tick(ms, escapes, escaped, crushed, ball_count, shape_slider, positions, radii) to react each frame. escaped reports a new escape since the previous frame. positions is a list of Points in body order, and radii lists the rings from inner to outer. Return actions, or [] to do nothing.
+- Define race_event(ms, eliminated, won, winner_hue, shape_slider) to react to eliminations or a win. eliminated is the total eliminated, won is a boolean, and winner_hue is -1 when there is no colored winner. Return actions, such as [chime()] when won is True.
+- kick(index, vx, vy) sets a body's velocity. ring_motion(index, gap, spin, inward_speed) changes a ring's opening and motion.
+- remove_body(index), remove_ring(index), and remove_wall(index) remove one entity. Indices are zero-based. Bodies and walls use their current list order, including dangers in the wall list. Rings are ordered from inner to outer.
+- clear_bodies(), clear_rings(), clear_walls(), and clear_finish() remove the specified group or finish zone.
+- chime() requests a sound. stop() freezes the scene. continue_scene() clears a stop or crush, so a crush handler can return [clear_rings(), continue_scene()] to keep the simulation going.
+
+Playable examples
+
+- physics_arena has multiple balls, rotating rings, a drawn ramp, and a timed polygon.
+- ball_race sends four colored racers through moving walls and hazards to the finish.
+- moving_wall_arena is an open arena with moving walls, spinning polygons, and drawn ramps.
+- pinball_run is a downhill race through drawn bumpers, moving walls, and a timed triangle.
+- gravity_switch changes gravity on a schedule and adds another ball during the scene.
+- ring_gate opens a closed ring on a timer, then launches a ball toward the gap.
+- reactor_relay steers a probe through a timed gate. Its escape transforms the scene into a race, and eliminations open shortcuts and change gravity. Set random_starts() to False for fixed racer positions.
+
+Reactor Relay controls
+----------------------
+
+- The probe's vertical position feeds back into gravity to steer it toward the gate. The Shape slider changes the guide-rail pitch, gate timing, and race gravity.
+- Random starts are enabled by default. Each racer starts within 14 units horizontally and 18 units vertically of its lane's reference position. The offsets are chosen when the probe's escape releases the racers.
+- starting_racer(x, y, vx, vy, hue, randomize) is a helper inside the example. Pass False for one racer to keep that racer's exact starting coordinates while the others use the shared setting.
